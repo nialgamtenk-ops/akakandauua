@@ -157,7 +157,13 @@ const catColors=[
   {body:'#c7a6ff',belly:'#eee4ff',glow:'#a66cff',eye:'#241536'},
   {body:'#8fe3ff',belly:'#e1f7ff',glow:'#4aa8ff',eye:'#102b3b'},
   {body:'#9ff0d0',belly:'#e4fff4',glow:'#42d6a4',eye:'#103b32'},
-  {body:'#ffb38a',belly:'#ffe8d9',glow:'#ff6b4a',eye:'#3b1d12'}
+  {body:'#ffb38a',belly:'#ffe8d9',glow:'#ff6b4a',eye:'#3b1d12'},
+  {body:'#ff7b8f',belly:'#ffe0e5',glow:'#ff3355',eye:'#3b101c'},
+  {body:'#fff09a',belly:'#fffbe0',glow:'#ffc233',eye:'#3b2c10'},
+  {body:'#9db8ff',belly:'#e8edff',glow:'#647dff',eye:'#171d3b'},
+  {body:'#7de8e0',belly:'#e0fffc',glow:'#28c9c0',eye:'#103b3a'},
+  {body:'#ff9ed8',belly:'#ffe4f5',glow:'#e84dbe',eye:'#3b1730'},
+  {body:'#c4f57a',belly:'#f1ffd9',glow:'#8bd629',eye:'#263b10'}
 ];
 function makeCatSprite(p,f){
   const c=canvas(180,180),x=c.getContext('2d'),step=Math.sin(f/4*TAU)*5,swish=Math.sin(f/4*TAU)*8;
@@ -194,10 +200,19 @@ function makeCatSprite(p,f){
   return c;
 }
 const catSprites=catColors.map(p=>[0,1,2,3].map(f=>makeCatSprite(p,f)));
-let catStates=[];
+let catStates=[],freeCatStates=[],freeTime=0;
+function freeHome(i){
+  const zones=[[.12,.18],[.5,.11],[.88,.2],[.14,.8],[.5,.89],[.86,.76]],z=zones[i%zones.length];
+  return{x:W*z[0],y:H*z[1]};
+}
 function initCats(){
-  catStates=catColors.map((_,i)=>({color:i,x:i%2===0?-70:W+70,y:H*(.18+(i%3)*.28),vx:0,vy:0,
+  catStates=catColors.slice(0,6).map((_,i)=>({color:i,x:i%2===0?-70:W+70,y:H*(.18+(i%3)*.28),vx:0,vy:0,
     target:null,targetPose:null,until:0,slot:-1,alpha:0,phase:R(0,4)}));
+  freeCatStates=catColors.slice(6).map((_,i)=>{
+    const p=freeHome(i);
+    return{color:i+6,free:true,x:p.x,y:p.y,vx:0,vy:0,alpha:.82,phase:R(0,4)};
+  });
+  freeTime=0;
 }
 function visibleCatPose(l,t){const p=pose(l,t);return p&&p.a>.12&&p.s>4&&p.x>20&&p.x<W-20&&p.y>20&&p.y<H-20?p:null}
 function chooseCatTarget(cat,i,t,slot,used){
@@ -232,11 +247,26 @@ function updateCats(t,dt){
     cat.phase+=dt*(5+i*.7);
   }
 }
+function updateFreeCats(dt){
+  freeTime+=dt;
+  for(let i=0;i<freeCatStates.length;i++){
+    const cat=freeCatStates[i],home=freeHome(i);
+    const s=Math.max(56,Math.min(96,Math.min(W,H)*.14))*(.9+(i%3)*.08),margin=s*.35;
+    const rx=Math.min(W*.11,110),ry=Math.min(H*.09,70);
+    const tx=Math.max(margin,Math.min(W-margin,home.x+Math.sin(freeTime*(.34+i*.045)+i*1.7)*rx+Math.sin(freeTime*.17+i)*10));
+    const ty=Math.max(margin,Math.min(H-margin,home.y+Math.cos(freeTime*(.39+i*.04)+i*2.1)*ry+Math.sin(freeTime*.21+i)*8));
+    const follow=1-Math.exp(-dt*2.2),ox=cat.x,oy=cat.y;
+    cat.x+=(tx-cat.x)*follow;cat.y+=(ty-cat.y)*follow;
+    if(dt>0){cat.vx=(cat.x-ox)/dt;cat.vy=(cat.y-oy)/dt}
+    cat.alpha+=((calm?.65:.86)-cat.alpha)*Math.min(1,dt*3);
+    cat.phase+=dt*(4+i*.35);
+  }
+}
 function drawCats(t,dt){
-  updateCats(t,dt);const x=catLayer.x;x.save();x.globalCompositeOperation='source-over';
-  for(const cat of catStates){
+  updateCats(t,dt);updateFreeCats(dt);const x=catLayer.x;x.save();x.globalCompositeOperation='source-over';
+  for(const cat of [...catStates,...freeCatStates]){
     if(cat.alpha<.01)continue;
-    const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+(cat.color%3)*.1);
+    const s=cat.free?Math.max(56,Math.min(96,Math.min(W,H)*.14))*(.9+(cat.color%3)*.08):Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+(cat.color%3)*.1);
     const speed=Math.hypot(cat.vx,cat.vy),flip=speed>.8&&cat.vx<0?-1:1;
     const tilt=speed>.8?Math.max(-.4,Math.min(.4,Math.atan2(cat.vy,cat.vx))):0;
     x.save();x.globalAlpha=cat.alpha;x.translate(cat.x,cat.y);x.rotate(tilt);x.scale(flip,1);
@@ -258,7 +288,8 @@ function frame(now){const raw=Math.min((now-last)/1000,.05);last=now;
   requestAnimationFrame(frame)}
 function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);
   for(const l of [back,catLayer,text,front]){l.c.width=W*D;l.c.height=H*D;l.x.setTransform(D,0,0,D,0,0)}layout();
-  if(catStates.length)catStates.forEach(c=>{c.target=null;c.until=0})}
+  if(catStates.length)catStates.forEach(c=>{c.target=null;c.until=0});
+  if(freeCatStates.length)freeCatStates.forEach((c,i)=>{const p=freeHome(i);c.x=p.x;c.y=p.y;c.vx=0;c.vy=0})}
 document.fonts.load('40px "Great Vibes"',PHRASE+NAME).catch(()=>{}).then(()=>{
   size();initCats();hearts=Array.from({length:Math.round(Math.min(60,Math.max(28,W*H/17000)))},()=>make(true));
   addEventListener('resize',size);
