@@ -19,7 +19,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 </head>
 <body>
 <h1 class="sr">AKAKK SAYAAANGG BUAANGEETTT SAMA FITRIYANI ANNA PRATAMA</h1>
-<canvas id="back"></canvas><canvas id="text"></canvas><canvas id="front"></canvas>
+<canvas id="back"></canvas><canvas id="cats"></canvas><canvas id="text"></canvas><canvas id="front"></canvas>
 <script>
 /* ===== BISA DIUBAH ===== */
 const PHRASE='Akakk sayaaangg buaangeettt sama', NAME='Fitriyani Anna Pratama';
@@ -27,7 +27,7 @@ const TEMPO=1;            // lebih besar = semua gerakan lebih cepat
 const T_HEART=8, T_OUT=21; // detik: mulai jadi hati, hati meledak
 /* ======================= */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const [back,text,front]=['back','text','front'].map(id=>{const c=document.getElementById(id);return{c,x:c.getContext('2d')}});
+const [back,catLayer,text,front]=['back','cats','text','front'].map(id=>{const c=document.getElementById(id);return{c,x:c.getContext('2d')}});
 const shape=new Path2D('M0 12C-11 4-14-2-14-7A7 7 0 0 1 0-9 7 7 0 0 1 14-7C14-2 11 4 0 12Z');
 const TAU=Math.PI*2,R=(a,b)=>a+Math.random()*(b-a),clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>{v=clamp(v);return v*v*v*(v*(v*6-15)+10)},outBack=v=>{v=clamp(v)-1;return 1+2.4*v*v*v+1.4*v*v};
@@ -73,7 +73,7 @@ function glyph(set,c,gold){const key=c+gold;let g=set.m.get(key);if(g)return g;
     return k});
   g.adv=adv;set.m.set(key,g);return g}
 
-let L=[],lines,ring,center,rib,U,HX,HY,heartPath;
+let L=[],chaseLetters=[],lines,ring,center,rib,U,HX,HY,heartPath;
 function sampler(pts){ // titik -> fungsi posisi & arah berdasarkan jarak tempuh
   const d=[0];for(let i=1;i<pts.length;i++)d.push(d[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
   const len=d[d.length-1],at=s=>{let a=0,b=d.length-1;while(b-a>1){const m=a+b>>1;d[m]<=s?a=m:b=m}
@@ -109,6 +109,7 @@ function layout(){
     L.push({c:'♥',g:1,copy:1,i:n-1,comp:comp[n-1],ring:(pm.w+.57+copy*unit)*ring.fs,rib:null})}
   [...NAME.replace(/ /g,'')].forEach((c,i)=>L.push({c,g:1,copy:0,i:n+i,comp:comp[n+i],cen:cen[i],rib:rl[n+i].mid*rib.fs}));
   L.forEach((l,i)=>{l.seed=(i*137.5%360)/360});
+  chaseLetters=L.filter(l=>l.g===0&&l.copy===0&&l.rib!==null);
   buildSets(Math.min(300,Math.max(...comp.map(c=>c.s),rib.fs)*D));
 }
 const beat=t=>{const p=t*1.15%1;return Math.exp(-((p-.12)**2)/.004)+.6*Math.exp(-((p-.34)**2)/.005)};
@@ -148,6 +149,99 @@ function drawText(t){const x=text.x;
       x.drawImage(g[core],-(PAD+g.adv/2)*p.s,-(PAD+.8)*p.s,g[core].width*k,g[core].height*k)}}
   x.setTransform(D,0,0,D,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'}
 
+
+/* ---------- kucing-kucing kecil yang mengejar huruf ---------- */
+const catColors=[
+  {body:'#ff9fbd',belly:'#ffe1e9',glow:'#ff3d74',eye:'#35101f'},
+  {body:'#ffd08a',belly:'#fff0cf',glow:'#ff7a33',eye:'#3b1d12'},
+  {body:'#c7a6ff',belly:'#eee4ff',glow:'#a66cff',eye:'#241536'}
+];
+function makeCatSprite(p,f){
+  const c=canvas(180,180),x=c.getContext('2d'),step=Math.sin(f/4*TAU)*5,swish=Math.sin(f/4*TAU)*8;
+  x.translate(90,94);x.lineCap='round';x.lineJoin='round';
+  // ekor di belakang badan
+  x.strokeStyle=p.glow;x.shadowColor=p.glow;x.shadowBlur=15;x.lineWidth=13;
+  x.beginPath();x.moveTo(-25,10);x.bezierCurveTo(-55,10,-62,-18,-43,-30+swish);x.stroke();
+  x.strokeStyle=p.body;x.shadowBlur=5;x.lineWidth=8;x.stroke();
+  // kaki bergantian saat berlari
+  x.strokeStyle=p.body;x.lineWidth=10;x.shadowBlur=8;
+  for(const [lx,ly,dx] of [[-17,17,-5+step],[-4,20,4-step],[14,17,5-step],[24,13,-4+step]]){
+    x.beginPath();x.moveTo(lx,ly-5);x.lineTo(lx+dx,ly+7);x.stroke();
+  }
+  // badan dan perut
+  x.fillStyle=p.body;x.shadowColor=p.glow;x.shadowBlur=12;
+  x.beginPath();x.ellipse(-3,3,31,23,-.08,0,TAU);x.fill();
+  x.fillStyle=p.belly;x.globalAlpha=.65;x.beginPath();x.ellipse(2,10,18,10,0,0,TAU);x.fill();x.globalAlpha=1;
+  // telinga
+  x.fillStyle=p.body;x.shadowBlur=10;
+  x.beginPath();x.moveTo(10,-30);x.lineTo(14,-50);x.lineTo(27,-35);x.closePath();x.fill();
+  x.beginPath();x.moveTo(28,-35);x.lineTo(39,-48);x.lineTo(43,-27);x.closePath();x.fill();
+  x.fillStyle=p.belly;
+  x.beginPath();x.moveTo(15,-34);x.lineTo(16,-44);x.lineTo(23,-36);x.closePath();x.fill();
+  x.beginPath();x.moveTo(32,-35);x.lineTo(38,-43);x.lineTo(39,-32);x.closePath();x.fill();
+  // kepala
+  x.fillStyle=p.body;x.shadowBlur=12;x.beginPath();x.ellipse(27,-18,22,19,0,0,TAU);x.fill();
+  // mata bisa berkedip pada frame ketiga
+  x.fillStyle=p.eye;x.shadowBlur=0;const blink=f===3?.15:1;
+  for(const ex of [20,34]){x.beginPath();x.ellipse(ex,-20,2.4,3.5*blink,0,0,TAU);x.fill()}
+  x.fillStyle='#8f284b';x.beginPath();x.moveTo(39,-13);x.lineTo(43,-11);x.lineTo(39,-9);x.closePath();x.fill();
+  // kumis
+  x.strokeStyle=p.belly;x.lineWidth=1.4;x.shadowBlur=0;
+  for(const dy of [-2,3]){x.beginPath();x.moveTo(40,-8+dy);x.lineTo(57,-12+dy);x.stroke();x.beginPath();x.moveTo(39,-6+dy);x.lineTo(54,1+dy);x.stroke()}
+  return c;
+}
+const catSprites=catColors.map(p=>[0,1,2,3].map(f=>makeCatSprite(p,f)));
+let catStates=[];
+function initCats(){
+  catStates=catColors.map((_,i)=>({color:i,x:i===0?-70:W+70,y:H*(.25+i*.22),vx:0,vy:0,
+    target:null,targetPose:null,until:0,slot:-1,alpha:0,phase:R(0,4)}));
+}
+function visibleCatPose(l,t){const p=pose(l,t);return p&&p.a>.12&&p.s>4&&p.x>20&&p.x<W-20&&p.y>20&&p.y<H-20?p:null}
+function chooseCatTarget(cat,i,t,slot,used){
+  const n=chaseLetters.length;if(!n){cat.target=null;cat.targetPose=null;return}
+  const desired=(i*9+slot*5)%n;
+  for(let k=0;k<n;k++){
+    const idx=(desired+k)%n;if(used.has(idx))continue;
+    const l=chaseLetters[idx],p=visibleCatPose(l,t);
+    if(p){cat.target=l;cat.targetPose=p;used.add(idx);return}
+  }
+  cat.target=null;cat.targetPose=null;
+}
+function updateCats(t,dt){
+  const slot=Math.floor(t/3),used=new Set();
+  for(let i=0;i<catStates.length;i++){
+    const cat=catStates[i];
+    if(cat.slot!==slot){cat.slot=slot;cat.target=null;cat.targetPose=null}
+    if(cat.target)used.add(chaseLetters.indexOf(cat.target));
+    else chooseCatTarget(cat,i,t,slot,used);
+    const p=cat.target?visibleCatPose(cat.target,t):null;
+    if(p){
+      const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+i*.1),side=i%2?1:-1;
+      // sedikit di belakang dan di samping huruf, supaya tidak menutupi tulisan
+      const margin=s*.32;
+      const tx=Math.max(margin,Math.min(W-margin,p.x-Math.cos(p.r)*s*.72+Math.cos(p.r+Math.PI/2)*s*.5*side));
+      const ty=Math.max(margin,Math.min(H-margin,p.y-Math.sin(p.r)*s*.72+Math.sin(p.r+Math.PI/2)*s*.5*side+s*.25));
+      const follow=1-Math.exp(-dt*(2.8+i*.35)),ox=cat.x,oy=cat.y;
+      cat.x+=(tx-cat.x)*follow;cat.y+=(ty-cat.y)*follow;
+      if(dt>0){cat.vx=(cat.x-ox)/dt;cat.vy=(cat.y-oy)/dt}
+      cat.alpha+=((calm?.65:.92)-cat.alpha)*Math.min(1,dt*3);
+    }else cat.alpha+=(0-cat.alpha)*Math.min(1,dt*3);
+    cat.phase+=dt*(5+i*.7);
+  }
+}
+function drawCats(t,dt){
+  updateCats(t,dt);const x=catLayer.x;x.save();x.globalCompositeOperation='source-over';
+  for(const cat of catStates){
+    if(cat.alpha<.01)continue;
+    const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+cat.color*.1);
+    const speed=Math.hypot(cat.vx,cat.vy),flip=speed>.8&&cat.vx<0?-1:1;
+    const tilt=speed>.8?Math.max(-.4,Math.min(.4,Math.atan2(cat.vy,cat.vx))):0;
+    x.save();x.globalAlpha=cat.alpha;x.translate(cat.x,cat.y);x.rotate(tilt);x.scale(flip,1);
+    x.drawImage(catSprites[cat.color][Math.floor(cat.phase)%4],-s/2,-s/2,s,s);x.restore();
+  }
+  x.restore();
+}
+
 /* ---------- jalan ---------- */
 let last=0,clock=0,fired=0;
 function frame(now){const raw=Math.min((now-last)/1000,.05);last=now;
@@ -156,13 +250,14 @@ function frame(now){const raw=Math.min((now-last)/1000,.05);last=now;
   if(clock>T_OUT+1.1+rib.time){clock=0;fired=0}
   if(fired<1&&clock>T_HEART+2.2){fired=1;burst(HX,HY,26,1.8)}
   if(fired<2&&clock>T_OUT){fired=2;burst(HX,HY,44,2.6)}
-  for(const l of [back,text,front])l.x.clearRect(0,0,W,H);
-  drawHearts(raw*(calm?.35:1));drawText(clock);
+  for(const l of [back,catLayer,text,front])l.x.clearRect(0,0,W,H);
+  drawHearts(raw*(calm?.35:1));drawText(clock);drawCats(clock,raw*(calm?.25:1));
   requestAnimationFrame(frame)}
 function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);
-  for(const l of [back,text,front]){l.c.width=W*D;l.c.height=H*D;l.x.setTransform(D,0,0,D,0,0)}layout()}
+  for(const l of [back,catLayer,text,front]){l.c.width=W*D;l.c.height=H*D;l.x.setTransform(D,0,0,D,0,0)}layout();
+  if(catStates.length)catStates.forEach(c=>{c.target=null;c.until=0})}
 document.fonts.load('40px "Great Vibes"',PHRASE+NAME).catch(()=>{}).then(()=>{
-  size();hearts=Array.from({length:Math.round(Math.min(60,Math.max(28,W*H/17000)))},()=>make(true));
+  size();initCats();hearts=Array.from({length:Math.round(Math.min(60,Math.max(28,W*H/17000)))},()=>make(true));
   addEventListener('resize',size);
   addEventListener('pointerdown',e=>burst(e.clientX,e.clientY));
   requestAnimationFrame(t=>{last=t;frame(t)})});
