@@ -154,7 +154,10 @@ function drawText(t){const x=text.x;
 const catColors=[
   {body:'#ff9fbd',belly:'#ffe1e9',glow:'#ff3d74',eye:'#35101f'},
   {body:'#ffd08a',belly:'#fff0cf',glow:'#ff7a33',eye:'#3b1d12'},
-  {body:'#c7a6ff',belly:'#eee4ff',glow:'#a66cff',eye:'#241536'}
+  {body:'#c7a6ff',belly:'#eee4ff',glow:'#a66cff',eye:'#241536'},
+  {body:'#8fe3ff',belly:'#e1f7ff',glow:'#4aa8ff',eye:'#102b3b'},
+  {body:'#9ff0d0',belly:'#e4fff4',glow:'#42d6a4',eye:'#103b32'},
+  {body:'#ffb38a',belly:'#ffe8d9',glow:'#ff6b4a',eye:'#3b1d12'}
 ];
 function makeCatSprite(p,f){
   const c=canvas(180,180),x=c.getContext('2d'),step=Math.sin(f/4*TAU)*5,swish=Math.sin(f/4*TAU)*8;
@@ -193,7 +196,7 @@ function makeCatSprite(p,f){
 const catSprites=catColors.map(p=>[0,1,2,3].map(f=>makeCatSprite(p,f)));
 let catStates=[];
 function initCats(){
-  catStates=catColors.map((_,i)=>({color:i,x:i===0?-70:W+70,y:H*(.25+i*.22),vx:0,vy:0,
+  catStates=catColors.map((_,i)=>({color:i,x:i%2===0?-70:W+70,y:H*(.18+(i%3)*.28),vx:0,vy:0,
     target:null,targetPose:null,until:0,slot:-1,alpha:0,phase:R(0,4)}));
 }
 function visibleCatPose(l,t){const p=pose(l,t);return p&&p.a>.12&&p.s>4&&p.x>20&&p.x<W-20&&p.y>20&&p.y<H-20?p:null}
@@ -216,7 +219,7 @@ function updateCats(t,dt){
     else chooseCatTarget(cat,i,t,slot,used);
     const p=cat.target?visibleCatPose(cat.target,t):null;
     if(p){
-      const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+i*.1),side=i%2?1:-1;
+      const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+(i%3)*.1),side=i%2?1:-1;
       // sedikit di belakang dan di samping huruf, supaya tidak menutupi tulisan
       const margin=s*.32;
       const tx=Math.max(margin,Math.min(W-margin,p.x-Math.cos(p.r)*s*.72+Math.cos(p.r+Math.PI/2)*s*.5*side));
@@ -233,7 +236,7 @@ function drawCats(t,dt){
   updateCats(t,dt);const x=catLayer.x;x.save();x.globalCompositeOperation='source-over';
   for(const cat of catStates){
     if(cat.alpha<.01)continue;
-    const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+cat.color*.1);
+    const s=Math.max(68,Math.min(116,Math.min(W,H)*.17))*(.95+(cat.color%3)*.1);
     const speed=Math.hypot(cat.vx,cat.vy),flip=speed>.8&&cat.vx<0?-1:1;
     const tilt=speed>.8?Math.max(-.4,Math.min(.4,Math.atan2(cat.vy,cat.vx))):0;
     x.save();x.globalAlpha=cat.alpha;x.translate(cat.x,cat.y);x.rotate(tilt);x.scale(flip,1);
